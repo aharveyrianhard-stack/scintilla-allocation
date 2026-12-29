@@ -11,7 +11,7 @@ import { view, fetchDaily, fetchLive, baseline, v2Rules, MOVES } from "../study/
 import { openPage } from "./_harness.mjs"; import * as V2 from "../study/ds2/number.mjs";
 const N_V2 = (vv) => V2.readingV2({ base: vv.v2.typical, rsiPoints: vv.reading.parts.find((p) => p.key === "rsi").points, creditPoints: vv.v2.creditFitted, rsi: vv.inputs.rsi, cash: vv.v2.cash }, vv.v2.rules);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."), T = (f) => fs.readFileSync(path.join(ROOT, f), "utf8"), J = (f) => JSON.parse(T(f)), near = (a, b, tol) => Math.abs(a - b) <= tol;
-const API = "https://scintilla-massive-chart-api.fly.dev", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
 const memStore = () => { const m = new Map(); return { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), m }; };
 
 test("1 · the arithmetic is the review page's: invested = number × size, cash the rest, conviction = balance × invested, core the rest; fully invested splits the size", () => {

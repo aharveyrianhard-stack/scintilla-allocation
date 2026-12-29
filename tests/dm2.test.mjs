@@ -8,7 +8,7 @@ import { deploy2, matrixRead, placeOf, factorRead, voteOf, interp, money, lineOf
 import { shouldRefresh, nextRead, etParts, SESSION, hygWithPayouts, placeInYear, rsiSeries, smaAt, quotePrice, withLive, alignCloses, inputsAt, readLive, fetchCandles, fetchQuotes, day, dayY } from "../study/dm2/live.mjs";
 const J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8")); const D = J("study/dm2/data/dm2.json"), W = J("study/dm2/data/dm2-with2008.json"), LV = J("study/dm2/data/dm2-live.json");
 const M = D.model, T = D.today, near = (a, b, tol) => Math.abs(a - b) <= tol;
-const API = "https://scintilla-massive-chart-api.fly.dev", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
 
 test("1 · the engine's small parts: a value's place in its history, a curve read between its points, a line read flat beyond its ends", () => {
   const f = M.factors[0]; assert.equal(f.q.length, 101); assert.equal(placeOf(f.q, f.q[0] - 5), 0); assert.equal(placeOf(f.q, f.q[100] + 5), 100); assert.ok(near(placeOf(f.q, f.q[50]), 50, 0.51));

@@ -1829,7 +1829,7 @@ function buildConc20(closes, cands){
     top10={share: Math.abs(all)>1e-4? tenMove/all : null, move:tenMove, all, capShare:tenCap, names:ten.map(x=>x.sym), n:rows.length}; }
   return {spy, rsp, spread: rsp-spy, top10, n:rows.length};
 }
-const CHART_API='https://scintilla-massive-chart-api.fly.dev';
+const CHART_API='https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api';
 async function apiGet(path){
   let lastErr=null;
   for(const u of [path, CHART_API+path]){

@@ -8,7 +8,7 @@
 import fs from "node:fs"; import path from "node:path";
 const CACHE = process.argv[2]; if (!CACHE) { console.error("usage: node scripts/ds1-pull.mjs <cacheDir>"); process.exit(2); }
 fs.mkdirSync(path.join(CACHE, "data"), { recursive: true });
-const API = "https://scintilla-massive-chart-api.fly.dev";
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api";
 const iso = (t) => new Date(t).toISOString().slice(0, 10); const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
 async function get(url, asText = false) { let last = null; for (let k = 0; k < 6; k++) { try { const r = await fetch(url, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(120000) }); if (r.ok) return asText ? await r.text() : await r.json(); if (r.status === 404) return null; last = "http " + r.status; } catch (e) { last = e.message; } log("retry", k + 1, last, url.slice(0, 90)); await new Promise((ok) => setTimeout(ok, 1500 * (k + 1))); } throw new Error("fetch failed (" + last + ") " + url); }
 

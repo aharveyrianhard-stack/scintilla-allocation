@@ -7,7 +7,7 @@ import { openPage, ROOT } from "./_harness.mjs";
 import * as E from "../study/ds1/engine.mjs";
 import { view, fetchDaily, fetchLive, baseline, loadAssumptions, ds1Shape, readWith, nyParts, phaseOf, readDue, SESSION, alignBars, withLive, sessionRanges, hygWithPayouts, quotePrice, nameState, ageWords, DAILY_BARS, EXAMPLE_ACCOUNT, BASE_ACCOUNT } from "../study/ds1/live.mjs";
 const J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8")), D = J("study/ds1/data/ds1.json"), LV = J("study/ds1/data/ds1-live.json"), M = LV.model, near = (a, b, tol) => Math.abs(a - b) <= tol;
-const API = "https://scintilla-massive-chart-api.fly.dev", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
 const part = (k) => M.parts.find((p) => p.key === k);
 
 test("1 · indicators: RSI, the averages and Williams %R on series whose answers are known", () => {

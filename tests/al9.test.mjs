@@ -8,7 +8,7 @@ import * as C from "../study/al9/chain.mjs";
 import { explain, makeReadAt, pieSvg, chainPies, chartSvg, RANGES, TITLE } from "../study/al9/panel.mjs";
 import { view, fetchDaily, fetchLive, baseline, loadAssumptions, ds1Shape, nyParts, STORE } from "../study/ds1/live.mjs";
 const J = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, f), "utf8")), LV = J("study/ds1/data/ds1-live.json"), D = J("study/ds1/data/ds1.json"), H = J("study/al9/data/history.json"), near = (a, b, tol) => Math.abs(a - b) <= tol, sum = (a) => a.reduce((x, y) => x + y, 0);
-const API = "https://scintilla-massive-chart-api.fly.dev", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
 /* RE-PINNED BY DS2 (7 Oct 2026, evening), each for its stated reason:
      · A0 is the dials AS AL9 SET THEM — Micron 80% of conviction, Oracle weight 3 in the core. DS2 changed those two baselines on Alan's
        word (60 / 40; Oracle a dollar-cost starter out of the core), and its own tests hold the new ones (tests/ds2.test.mjs). The chain's

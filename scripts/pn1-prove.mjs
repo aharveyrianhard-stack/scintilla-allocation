@@ -111,7 +111,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   /* ---------- today: the tool's own live read, and the script on the very same prices ---------- */
   let today = null;
   if (!NO_LIVE) { try {
-    const API = "https://scintilla-massive-chart-api.fly.dev", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+    const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
     const now = nyParts(), candles = await fetchDaily(getApi), live = await fetchLive(getApi), v = view({ base, candles, ...live, A });
     const S0 = alignBars(candles), S = withLive(S0, live.quotes, live.macro, sessionRanges(live.intraday, live.quotes?.SPY?.price_session_et)).S, G = { dates: S.dates, SPY: S.bars.SPY.c, QQQ: S.bars.QQQ.c, IEF: S.bars.IEF.c, HYG: S.bars.HYG.c };
     const chain = hygWithPayouts(S.dates, S.bars.HYG.c, base.hygPayouts || []).tr, a = scriptOn(K, G, chain).at(-1), b = scriptOn(K, G, adjustLikeTradingView(S.dates, S.bars.HYG.c, base.hygPayouts || [])).at(-1);

@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import { fetchDaily, fetchLive, nyParts, phaseOf } from "../study/ds1/live.mjs";
 const OUT = process.argv[2]; if (!OUT) { console.error("usage: node scripts/ds3-live-snap.mjs <out.json>"); process.exit(2); }
-const API = "https://scintilla-massive-chart-api.fly.dev";
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api";
 const getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
 const now = nyParts(), candles = await fetchDaily(getApi), live = await fetchLive(getApi);
 fs.writeFileSync(OUT, JSON.stringify({ readAt: now.date + " " + now.hms + " New York", phase: phaseOf(now), now, candles, live }));
