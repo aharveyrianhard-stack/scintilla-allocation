@@ -1,9 +1,9 @@
-/* R3 tests (6 Oct 2026) — the regime step's mechanics: the put/call row reads the IB collector's newest MEASURED session; the rows that
+/* R3 tests (6 Oct 2026) — the regime step's mechanics: the put/call row reads Cboe's printed ratio (30 Dec 2026; before that the IB collector's); the rows that
    cannot vote are folded with their reason and date, and nothing is removed; the heat row and the brief print one sector count; the split
    beside the heat adds back up to the heat; today's place in its own past is like-for-like and replays the voters' own formulas; turning
    rates, credit and long bonds changes only those three rows. Headless, against the local stand-in for Vercel. node --test tests/
    AL7 (6 Oct, evening) changed three things these tests pinned, on Alan's word, and the assertions say so where they changed: the voters
-   are drawn inside five family folds (the rows are read from there); the IB put/call now votes, on its own measured sessions; the weight of
+   are drawn inside five family folds (the rows are read from there); the put/call now votes, on its own sessions; the weight of
    the single S&P breadth pair moved to the row that reads every pair, so one voter fewer keeps a stored past. */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -28,40 +28,32 @@ test("the page loads with the regime step read once", async () => {
     const today = { g: Object.fromEntries(["SPY", "QQQ", "IWM", "SMH", "RSP", "CLUSD", "BTCUSD", "HYG", "TLT", "GCUSD", "XLP", "XLU"].map((x) => [x, gv(x)])),
       vix: MACROAPI && MACROAPI.VIX && MACROAPI.VIX.quote ? +MACROAPI.VIX.quote.price : VIXDB.vix, vix3m: +VIXDB.vix3m, y10: +TREAS.y10, y2: +TREAS.y2 };
     return { heat: heat(), hand, wts: V.map((v) => [v.key, w(v.key)]), rows: V.map((v) => ({ key: v.key, name: v.name, val: v.val, reading: v.reading ?? null, asof: v.asof ?? null, sub: v.sub, folded: !!notVoting(v), w: w(v.key) })),
-      nvRows, nvSummary: nv.querySelector("summary").innerText, nvOpen: wasOpen, shown, order, PUTCALL, pccText: [...gd.querySelectorAll(".gauge")].find((g) => /PUT \/ CALL \(IB/.test(g.textContent)).textContent,   /* AL7: read as text — the row is inside a folded family */
+      nvRows, nvSummary: nv.querySelector("summary").innerText, nvOpen: wasOpen, shown, order, PUTCALL, pccText: [...gd.querySelectorAll(".gauge")].find((g) => /PUT \/ CALL \(Cboe/.test(g.textContent)).textContent,   /* AL7: read as text — the row is inside a folded family */
       sp, sf, splitText: document.getElementById("heatsplit").textContent, pastText: document.getElementById("heatpast").textContent, step: policyStep(heat()), stepF: policyStep(sf.heat),
       tally: { n: T.n, lead: T.leading.map((r) => r.key), lag: T.lagging.map((r) => r.key), turn: T.turning.map((r) => r.key), pull: T.pulling.map((r) => r.key), beside: T.beside.map((r) => r.key), bow: T.bowAvg },
       sectorsSub: V.find((v) => v.key === "SECTORS").sub, brief: document.getElementById("brief").innerText,
       R: { replay: { keys: R.replay.keys, today: R.replay.today, n: R.replay.series.length, place: R.replay.place, dates: R.replay.series.map((x) => x[0]) }, year: { keys: R.year.keys, today: R.year.today, n: R.year.series.length, place: R.year.place }, voting: R.voting, noPast: R.noPast, carried: R.carried },
       live, replayToday: pastVoterVals(today), keys: { replay: PAST_REPLAY, year: PAST_YEAR }, heatOnLive: heatOnSet(live, PAST_REPLAY),
-      pick: putcallPick([{ session_et: "2026-10-05", measured: 0, put_call: null }, { session_et: "2026-10-02", measured: 590, put_call: 0.81 }, { session_et: "2026-10-01", measured: 590, put_call: 0.8 }]),
-      pickNone: putcallPick([{ session_et: "2026-10-05", measured: 0, put_call: null }]),
+      pick: putcallPick([{ session_et: "2026-12-28", put_call: 0.85 }, { session_et: "2026-12-29", put_call: 0.83 }, { session_et: "2026-12-24", put_call: null }]), pickNone: putcallPick([]),
+      rates: [...document.querySelectorAll("li")].map((x) => x.textContent).find((t) => /^RATES/.test(t)) || "",
       place: placeIn(0.5, [0.1, 0.2, 0.5, 0.9]), thin: heatPastSentence({ replay: { keys: ["SPY"], today: 0.1, place: placeIn(0.1, [0, 0.2]), first: "2026-08-11", last: "2026-08-12" }, year: { keys: ["VIX"], today: null, place: null }, voting: ["SPY", "VIX"], noPast: [], carried: 0 }),
       fold: { none: notVoting({ val: null }), old: !!notVoting({ val: 0.4, asof: new Date(Date.now() - 31 * 864e5).toISOString().slice(0, 10) }), fresh: notVoting({ val: 0.4, asof: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 10) }), reading: notVoting({ val: null, reading: 0.8, asof: new Date(Date.now() - 4 * 864e5).toISOString().slice(0, 10) }) } };
   });
   assert.deepEqual(P.errors, []); assert.equal(P.nonGet.blocked, 0);
 });
 
-test("1 · PUT / CALL reads the IB collector: the newest session that measured something, with its date, measured/of_members and age; AL7: it votes on its own sessions", async () => {
-  const db = await sbGet("putcall_daily?select=session_et,put_call,measured,of_members&scope=eq.MARKET_ESTIMATE&order=session_et.desc&limit=30");
-  const want = db.find((r) => r.measured > 0 && r.put_call != null);
-  assert.ok(want, "the collector has a measured session");
+test("1 · PUT / CALL reads Cboe's printed ratio: the newest session with its date; it votes by its place among the year before it", async () => {
+  const j = await (await fetch("https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api/candles-multi?symbols=PCC&tf=1d&limit=253")).json(), ser = j.candles.PCC.series;
+  const last = ser[ser.length - 1], past = ser.slice(0, -1).map((x) => x.c), day = new Date(last.t).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+  assert.ok(past.length >= 250, "a year of sessions"); assert.ok((Date.now() - Date.parse(day)) / 864e5 <= 6, "the newest session is fresh: " + day);
   const row = s.rows.find((r) => r.key === "PCC");
-  assert.equal(s.PUTCALL.row.session_et, want.session_et); assert.ok(near(row.reading, want.put_call, 1e-9));
-  assert.equal(row.asof, want.session_et);
-  /* AL7 (Alan, 6 Oct: "put/call, why aren't we adding that?") — weight 0.25; the level is its place among its own OTHER measured sessions, a low
-     put/call the hot side, scaled by sessions ÷ 20 while they are few; under three other sessions it still takes no level */
-  assert.equal(row.w, 0.25, "the put/call carries a weight");
-  const others = db.filter((r) => r.measured > 0 && r.put_call != null && r.session_et !== want.session_et).map((r) => +r.put_call);
-  if (others.length >= 3) { const below = others.filter((x) => x < want.put_call).length, ties = others.filter((x) => x === want.put_call).length, pct = 100 * (below + ties / 2) / others.length;
-    const expect = Math.max(-1, Math.min(1, (1 - 2 * pct / 100) * Math.min(1, others.length / 20)));
-    assert.ok(near(row.val, expect, 1e-9), "the vote is its place among its own " + others.length + " other sessions, scaled: " + row.val + " vs " + expect); assert.ok(Math.abs(row.val) <= others.length / 20 + 1e-9, "few sessions cannot shout"); }
-  else assert.equal(row.val, null, "no level under three other measured sessions");
-  assert.ok(!row.folded, "a fresh reading stays with the voters");
-  for (const bit of [want.put_call.toFixed(3), "session " + want.session_et, "measured " + want.measured + " of " + want.of_members, "old"]) assert.ok(s.pccText.includes(bit) || /today/.test(s.pccText), bit + " in: " + s.pccText);
-  assert.ok(!/2019/.test(s.pccText), "the 2019 table is gone from the row");
-  const empties = db.slice(0, db.indexOf(want)).map((r) => r.session_et); assert.deepEqual(s.PUTCALL.empty, empties, "the empty sessions newer than it are named");
-  assert.equal(s.pick.row.session_et, "2026-10-02"); assert.deepEqual(s.pick.empty, ["2026-10-05"]); assert.equal(s.pick.sessions, 2); assert.equal(s.pickNone.row, null);
+  assert.equal(s.PUTCALL.row.session_et, day); assert.equal(row.reading, last.c); assert.equal(row.asof, day); assert.equal(row.w, 0.25, "the put/call carries a weight");
+  const below = past.filter((x) => x < last.c).length, ties = past.filter((x) => x === last.c).length, pct = 100 * (below + ties / 2) / past.length;
+  assert.ok(near(row.val, 1 - 2 * pct / 100, 1e-9), "a low put/call is the hot side: " + row.val); assert.ok(!row.folded, "it votes");
+  for (const bit of [last.c.toFixed(2), "session " + day, "of the " + past.length + " sessions before it"]) assert.ok(s.pccText.includes(bit), bit + " in: " + s.pccText);
+  assert.ok(!/gateway|IB,|2019/.test(s.pccText), s.pccText);
+  assert.ok(s.rates.includes("put/call " + last.c.toFixed(2) + " — "), "the brief says the number and what it means: " + s.rates);
+  assert.equal(s.pick.row.session_et, "2026-12-29"); assert.deepEqual(s.pick.past, [0.85]); assert.equal(s.pickNone.row, null);
 });
 
 test("2 · rows that cannot vote are folded below the voters with a reason and a date; nothing is removed and the heat does not move", () => {

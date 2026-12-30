@@ -755,7 +755,7 @@ async function sbGetPaged(path, pageSize=1000, maxPages=12){
   }
   throw new Error('paged read exceeded '+maxPages+' pages');
 }
-let PUTCALL=null, SKEWLAST=null;   // R3: the IB collector's market put/call (newest measured session) · the newest VIX-table row that carries a SKEW
+let PUTCALL=null, SKEWLAST=null;   // Cboe's put/call: the newest session and the year before it · the newest VIX-table row that carries a SKEW
 /* AL7 (6 Oct 2026, evening) — four reads the page did not make before:
    TREE    the cohort tree (live since 6 Oct 15:35 ET): cohort_tree + cohort_tree_members, read as they are. The page names no
            cohort by hand — only the heading whose cohorts become sleeves (TREE_SLEEVE_PARENTS) — so a revision of the tree arrives by itself.
@@ -1781,7 +1781,7 @@ window.AL7={ openBranch, renderBranch, branchNames, branchFunds,
     return { heat:heat(), rung:policyStep(heat()), heatBefore:before.heat, weightBefore:before.weight, rungBefore:policyStep(before.heat), oneRuler:ruler, camps:{hot:sp.hot.avg,hotShare:sp.W?sp.hot.w/sp.W:0,cold:sp.cold.avg,coldShare:sp.W?sp.cold.w/sp.W:0}, weight:B.W, voting:B.voting, readOnly:B.silent, cannot:B.cannot, families:B.fams.map(f=>({id:f.id,share:+f.share.toFixed(4),avg:f.avg==null?null:+f.avg.toFixed(3),rows:f.on.map(r=>[r.key,+r.v.val.toFixed(3),+r.share.toFixed(4)])})),
       pairs:{n:X.n,avg:X.avg,below:X.below,above:X.above,level:X.level,rows:X.rows.map(r=>[r.label,+r.gap.toFixed(3)])},
       longBars:LONGB&&!LONGB.error?{asof:LONGB.asof,n:LONGB.n,pct200:LONGB.pct200,pct50:LONGB.pct50,idx:LONGB.idx}:LONGB,
-      putcall:(()=>{ const v=voters().find(x=>x.key==='PCC'); return v&&{reading:v.reading,val:v.val,place:v.place,strength:v.strength,asof:v.asof}; })(),
+      putcall:(()=>{ const v=voters().find(x=>x.key==='PCC'); return v&&{reading:v.reading,val:v.val,place:v.place,asof:v.asof}; })(),
       money:{invested:A.inv,cash:1-A.inv,core:A.coreEq,index:A.indexEq,conviction:A.convEq,names:A.conviction.rows.map(r=>[r.sym,+r.size.toFixed(4),r.how]),sleeves:A.sleeves.map(x=>[x.key,+x.equity.toFixed(4),+x.score.toFixed(3),x.kind,x.parked&&x.parked.fund]),ranking:A.cands.map(x=>[x.key,+x.rankScore.toFixed(3)]),candidates:A.cands.length,minEq:A.minEq},
       metals:m&&{score:m.score,parts:Object.fromEntries(Object.entries(m.parts).map(([q,x])=>[q,x&&+x.score.toFixed(3)])),lines:m.metals.map(l=>[l.name,l.f&&+l.f.score.toFixed(3),l.u&&+l.u.score.toFixed(3)]),miners:m.miners.n,minersScore:m.miners.score},
       tree:TREE&&{rows:TREE.rows,links:TREE.links,companies:TREE.companies,sleeves:treeSleeveRows().map(r=>[r.key,+r.score.toFixed(3),r.n,r.fund])},
@@ -1930,12 +1930,13 @@ async function refreshSSOT(){
     if(rows[0]){ MKTINT=rows[0]; const old=(Date.now()-Date.parse(MKTINT.asof))/864e5>5; if(old) MKTINT=null;
       spineSet('market_internals',rows[0].asof,old?'STALE':'LIVE','A/D '+rows[0].advancers+'/'+rows[0].decliners+' · '+rows[0].universe+' issues @ '+rows[0].asof+(old?' — too old to vote':'')); }
   }).catch(e=>spineSet('market_internals',null,'FALLBACK','read failed')));
-  /* R3 (6 Oct 2026) — PUT / CALL from the IB collector (com.scintilla.ibkr-putcall → putcall_daily, scope MARKET_ESTIMATE). The row reads the
-     newest session that MEASURED something (measured > 0): a Monday with the gateway logged out writes measured 0, and a four-day-old real
-     reading beats an empty one from yesterday. The empty sessions newer than it are counted and said. */
-  J.push(sbGet('putcall_daily?select=session_et,put_call,put_vol,call_vol,measured,of_members,as_of,computed_at&scope=eq.MARKET_ESTIMATE&order=session_et.desc&limit=30').then(rows=>{
-    PUTCALL=putcallPick(rows);
-  }).catch(e=>{ PUTCALL={row:null,error:e.message,empty:[],sessions:0}; }));
+  /* PUT / CALL — Cboe's own printed ratio for all its options, one number per session after the close, from the chart service (PCC). Until 30 Dec 2026
+     this read the IB collector's count (R3, 6 Oct). That feed's last measured session is 14 Oct 2026 (no IB Gateway since), so the row had not voted
+     since mid-November while the brief went on printing its 0.85 without a date. */
+  J.push(apiGet('/candles-multi?symbols=PCC&tf=1d&limit=253').then(j=>{
+    PUTCALL=putcallPick((((j.candles||{}).PCC||{}).series||[]).map(x=>({session_et:new Date(x.t).toLocaleDateString('en-CA',{timeZone:'America/New_York'}), put_call:x.c})));
+    const at=PUTCALL.row&&PUTCALL.row.session_et; spineSet('put_call',at,!at?'FALLBACK':daysOld(at)>6?'STALE':'LIVE',at?'Cboe put/call '+PUTCALL.row.put_call.toFixed(2)+' · session '+at:'no session served');
+  }).catch(e=>{ PUTCALL={row:null,past:[],error:e.message}; spineSet('put_call',null,'FALLBACK','the put/call could not be read ('+e.message+') — it does not vote'); }));
   J.push(sbGet('vix_term?select=date,skew&skew=not.is.null&order=date.desc&limit=1').then(rows=>{ SKEWLAST=rows[0]||null; }).catch(()=>{ SKEWLAST=null; }));
   // AL7 — the tree, read as it is; the Lab's reviewed lines (the dated extract) · AL8 — the decision cards, the zones, the approved names, the scenarios
   J.push((async()=>{ const [t,m]=await Promise.all([sbGetPaged('cohort_tree?select=cohort,label,kind,parent_1,parent_2,spine_fund,spine_fund_next&order=cohort.asc'), sbGetPaged('cohort_tree_members?select=cohort,ticker,role,status,near_copy_of&order=cohort.asc,ticker.asc,role.asc')]);
@@ -2250,7 +2251,7 @@ const VOTER_DESC = {
   BREADTH_X: 'PROXY: the Hub\'s bow tie, every pair — the equal-weight fund\'s Geiger minus the cap-weight fund\'s, for the S&P (RSP − SPY), the Nasdaq-100 (QQQE − QQQ) and each of the eleven sectors (the Invesco twin minus the State Street fund), averaged. Below zero the giants carry their index and the average stock trails: colder. It took the place and the weight of the single S&P pair on 6 Oct. Base weight 0.5.',
   B_200D: 'PROXY: the share of our own companies (the tree\'s, about 450) whose last close is above their own 200-day average, from the chart API\'s daily bars. Half above reads 0, all of them +1, none −1. It is our universe, not the whole market, and the row says so. Base weight 0.25.',
   B_50D: 'PROXY: the same count against the 50-day average — the faster read of the same question. Base weight 0.25.',
-  PCC: 'PROXY: the Interactive Brokers collector\'s puts ÷ calls over the served names, one row per session. HOW IT VOTES: its place among its own measured sessions — a low put/call (little fear) is the hot side, a high one the cold side — scaled down while it has fewer than 20 sessions. Base weight 0.25.',
+  PCC: 'Cboe\'s printed puts ÷ calls for all its options, one number per session after the close. HOW IT VOTES: its place among the sessions of the past year — a low put/call (little fear) is the hot side, a high one the cold side. Base weight 0.25.',
   DEF: 'PROXY: XLP+XLU average (the Hub\'s Geiger from the chart API), INVERTED. When defensives are the hot trade, money is hiding — that is risk-off, so it pulls the score DOWN; defensives cold = nobody paying up for safety = pushes UP. Base weight 0.25.'
 };
 const S_SAVED = localStorage.getItem('alloc-module-v1') != null;   // AL7: a device that already holds saved dials
@@ -2367,12 +2368,10 @@ const clamp = x => Math.max(-1, Math.min(1, x));
 // diversification: AUTO scales names with regime — HOT (defend) concentrate in best few, COLD (deploy) cast wider for the rebound.
 function namesPer(h){ const cap=S.maxNames??6; let n; if(!S.divAuto){ n=S.nPer; } else { const base=2 + (1-(h??0))/2 * 3; n=Math.round(base - (S.concLean??0)*1.5); } return Math.max(1, Math.min(cap, n)); } // AUTO: 2+(1-heat)/2*3, leaned by concLean, clamped 1..maxNames
 function f2v(x){ if(x==null) return '—'; const r=Math.abs(+x).toFixed(2); return ((x>=0||r==='0.00')?'+':'−')+r; }   // AL7: the true minus sign, as the gauge prints it
-/* R3 — which put/call session the row reads: the newest with measured > 0 and a ratio; `empty` = the newer sessions that measured nothing */
+/* the newest put/call session with a ratio, and the sessions before it */
 function putcallPick(rows){
-  const list=(rows||[]).slice().sort((a,b)=>String(b.session_et).localeCompare(String(a.session_et)));
-  const ok=r=>r&&+r.measured>0&&r.put_call!=null&&isFinite(+r.put_call);
-  const i=list.findIndex(ok);
-  return {row:i<0?null:list[i], empty:(i<0?list:list.slice(0,i)).map(r=>r.session_et), sessions:list.filter(ok).length, newest:list[0]||null, measured:list.filter(ok).map(r=>({session_et:r.session_et,put_call:+r.put_call}))};
+  const list=(rows||[]).filter(r=>r&&+r.put_call>0).sort((a,b)=>String(b.session_et).localeCompare(String(a.session_et))).map(r=>({session_et:r.session_et,put_call:+r.put_call}));
+  return {row:list[0]||null, past:list.slice(1).map(r=>r.put_call)};
 }
 window.putcallPick=putcallPick;
 function daysOld(iso){ return iso?(Date.now()-Date.parse(iso))/864e5:null; }
@@ -2381,7 +2380,7 @@ function ageWord(d){ return d==null?'':d<1?'today':d<1.5?'1 day old':Math.round(
    used?" Every row belongs to one of five families (FAMILY_OF); a family is drawn as one bar — the weighted average of its voting rows — with
    its share of the vote, and its rows fold inside it. A row's share of the vote is its weight ÷ the weight of every voting row: that one
    number says whether it is used. heat = Σ family share × family average, the same number as before. */
-const PCC_MIN=3, PCC_FULL=20;          // the put/call needs three other measured sessions to take a level; it counts in full from twenty
+const PCC_MIN=20;          // the put/call needs twenty sessions before it to take a level
 const PAIR_MIN=8, PAIR_FLOOR=0.05;     // the breadth row votes when at least eight pairs are read; inside ±0.05 a pair is level (the Hub strip's own floor, BT1)
 const INDEX_PAIRS=[['S&P 500','RSP','SPY'],['Nasdaq-100','QQQE','QQQ']];
 function breadthPairs(){
@@ -2551,24 +2550,15 @@ function voters(){
   v.push({key:'CURVE', speed:0.85, name:'YIELD CURVE (10y − 2y)',
           sub:(c10!=null&&c2!=null)?((c10-c2).toFixed(2)+'% · negative = inverted'):'— not read',
           val:(c10!=null&&c2!=null)?clamp((c10-c2)/1.5):null});
-  /* PUT / CALL — R3 (6 Oct 2026): the IB collector's own measurement (putcall_daily, scope MARKET_ESTIMATE), no longer put_call_history
-     (whose newest row is 2019-10-04). The row shows the ratio, its session, how many names were measured and its age. Weight stays 0 and it has
-     NO place on the −1…+1 scale yet: a level has to come from this number's own history, and the collector has only a handful of sessions. */
-  /* AL7 (6 Oct, evening) — IT VOTES. Alan: "put/call, why aren't we adding that?" The level comes from the number's own measured sessions
-     and nothing else: its place among them (the share that read lower), turned so that a low put/call — little fear — is the hot side and a
-     high one the cold side. While it has fewer than PCC_FULL other sessions the vote is scaled by sessions ÷ PCC_FULL, so a handful of
-     sessions cannot shout; under PCC_MIN it does not vote. */
-  { const pcr=PUTCALL&&PUTCALL.row, pcAge=pcr?daysOld(pcr.as_of||pcr.session_et):null;
-    const others=pcr?(PUTCALL.measured||[]).filter(r=>r.session_et!==pcr.session_et).map(r=>r.put_call):[];
-    const pl=(pcr&&others.length>=PCC_MIN)?placeIn(+pcr.put_call,others):null, strength=Math.min(1,others.length/PCC_FULL);
-    v.push({key:'PCC', speed:0.85, name:'PUT / CALL (IB, market estimate)', val:pl?clamp((1-2*pl.pct/100)*strength):null, place:pl, strength,
-            reading:pcr?+pcr.put_call:null, show:pcr?(+pcr.put_call).toFixed(2):null, asof:pcr?pcr.session_et:null,
-            why:pcr?null:(PUTCALL&&PUTCALL.error?'the IB put/call table could not be read ('+PUTCALL.error+')':'the IB collector has no session that measured anything yet'),
-            sub:pcr?('puts ÷ calls '+(+pcr.put_call).toFixed(3)+' · session '+pcr.session_et+' · measured '+pcr.measured+' of '+pcr.of_members+' names · '+ageWord(pcAge)
-                     +(PUTCALL.empty.length?' · '+PUTCALL.empty.join(', ')+' measured nothing (gateway logged out)':'')
-                     +(pl?' · higher than '+pl.below+' of its '+pl.n+' other measured sessions ('+pl.min.toFixed(2)+'–'+pl.max.toFixed(2)+') — a low put/call is the hot side · counted at '+others.length+'/'+PCC_FULL+' strength until it has '+PCC_FULL+' sessions'
-                          :' · reading only: it needs '+PCC_MIN+' other measured sessions to take a level ('+others.length+' so far)'))
-                    :'— no measured session in the IB put/call table'}); }
+  /* PUT / CALL — Alan, 6 Oct: "put/call, why aren't we adding that?" Cboe's printed ratio (see the read). The level is its place among the sessions of
+     the year before it (the share that read lower), turned so that a low put/call — little fear — is the hot side and a high one the cold side. */
+  { const pcr=PUTCALL&&PUTCALL.row, past=(PUTCALL&&PUTCALL.past)||[], pl=(pcr&&past.length>=PCC_MIN)?placeIn(pcr.put_call,past):null;
+    v.push({key:'PCC', speed:0.85, name:'PUT / CALL (Cboe, all options)', val:pl?clamp(1-2*pl.pct/100):null, place:pl,
+            reading:pcr?pcr.put_call:null, show:pcr?pcr.put_call.toFixed(2):null, asof:pcr?pcr.session_et:null,
+            why:pcr?null:(PUTCALL&&PUTCALL.error?'the put/call could not be read ('+PUTCALL.error+')':'no put/call session was served'),
+            sub:pcr?('puts ÷ calls '+pcr.put_call.toFixed(2)+' · session '+pcr.session_et
+                     +(pl?' · higher than '+pl.below+' of the '+pl.n+' sessions before it ('+pl.min.toFixed(2)+'–'+pl.max.toFixed(2)+') — a low put/call is the hot side':' · reading only: it needs '+PCC_MIN+' sessions before it to take a level ('+past.length+' served)'))
+                    :'— no put/call session served'}); }
   /* SKEW — how expensive out-of-the-money puts are against calls. It answers the question a
      put/call ratio is read for, and unlike a contract count it does not lurch on one large hedge.
      SLOW: this is a sentiment/regime reading, not an intraday one. */
@@ -3137,7 +3127,8 @@ function renderBrief(h, inv, lc, dTot, dLC, dSC){
   B.push(['WHERE','conviction '+pcE(A.convEq)+(A.conviction.sized.length?' — '+A.conviction.sized.map(r=>'<b>'+esc2(convWord(r.sym))+'</b> '+pcE(r.size)).join(', '):' — no name sized yet')+' · the core '+pcE(A.coreEq)+(A.sleeves.length?' in rank order: '+A.sleeves.map(x=>'<b>'+esc2(groupWord(x.key))+'</b>').join(', '):' waits in the equal-weight S&P: no branch is funded')]);
   const ranked = (typeof rankCandidates==='function') ? rankCandidates().filter(r=>r.tag).slice(0,5) : [];
   if(ranked.length) B.push(['NAMES','first on fundamentals there: '+ranked.map(r=>'<b>'+r.sym+'</b>').join(', ')]);
-  const rf=[]; if(ten!=null) rf.push('10-year '+ten.toFixed(2)+'% — '+(ten>4.15?'a headwind':'supportive')); if(vix!=null) rf.push('VIX '+vix.toFixed(1)+' — '+(vix<21?'calm':'fear on the tape')); if(PUTCALL&&PUTCALL.row) rf.push('put/call '+(+PUTCALL.row.put_call).toFixed(2));
+  const rf=[]; if(ten!=null) rf.push('10-year '+ten.toFixed(2)+'% — '+(ten>4.15?'a headwind':'supportive')); if(vix!=null) rf.push('VIX '+vix.toFixed(1)+' — '+(vix<21?'calm':'fear on the tape')); 
+  const pcv=voters().find(v=>v.key==='PCC'); if(pcv&&pcv.place&&daysOld(pcv.asof)<=6) rf.push('put/call '+pcv.show+' — '+(pcv.place.pct<=33?'calm':pcv.place.pct>=67?'fear on the tape':'normal'));   // only while fresh
   if(rf.length) B.push(['RATES · FEAR',rf.join(' · ')]);   // six at most
   el.innerHTML='<div class="a7-lead">'+esc2(pc.sentence)+'</div>'+gaugeHTML(h)+campsHTML(campSplit())+'<ul class="a7-bul">'+B.slice(0,6).map(([k,t])=>'<li><b>'+k+'</b>'+t+'</li>').join('')+'</ul>'+coreLineHTML();
   const mt=document.getElementById('mixtop'); if(mt) mt.innerHTML='<div class="a7-cap" style="margin-top:0"><b>WHERE THE MONEY GOES</b> — cash · '+A.sleeves.length+' sleeve'+(A.sleeves.length===1?'':'s')+' in rank order · '+A.conviction.sized.length+' conviction name'+(A.conviction.sized.length===1?'':'s')+'</div>'+mixBar(A,mt.clientWidth)+mixRows(A);
@@ -3974,7 +3965,7 @@ if (ds1El) startDeploymentSystem({ el: ds1El, moneyEl: ds1Money, getApi: (p) => 
 <p><b>Branches.</b> Pressing a row in 3a opens its branch: the funds to track (the State Street fund, the Invesco equal-weight twin, and the Vanguard and iShares near copies the tree lists; for a tree cohort the funds the tree names; for metals the trusts) and the names that pass the comps filter — at least two measured fundamentals readings and a fundamentals score of 0.50 or more against the name's own peers, price outliers out first — best first. Each name carries its growth (the consensus revenue of the next fiscal year against the reported year before, from the stored analyst estimates; the comps feed's growth is not shown because it changes from call to call), its Geiger, and its nearest reviewed line above and below the price with the Lab's own label. The lines come from the Lab's extract of 6 Oct, kept as a dated file beside the page (19 names); a sloped line moves a little each session, so every level carries that date. When the dated lines file has not the name, the levels its decision card carries are used.</p>
 <p><b>The shape of 6 Oct, replaced on 7 Oct.</b> That night the money had a fixed shape: conviction a fifth of what is invested, the equal-weight index half the core, six sleeves at most and none under 4%. Three of those four are gone (see the 7 Oct paragraphs above); the smallest sleeve stays, and the three dials are listed for removal in INPUTS.</p>
 <p><b>Small caps or breadth.</b> If no branch is funded the core waits in the equal-weight S&amp;P, not in small caps: the bet is that the average large stock catches up with its index (breadth returning). The two reads are shown side by side from the same daily bars — the Geiger gap to the S&amp;P, the distance off the high of the last 225 sessions, the 50-day and 200-day, the RSI. The count in the last row is the regime study's, dated 5 Oct: of the sessions of the last two years that looked like today (middling heat, narrow leadership), how often the S&amp;P beat the equal-weight S&amp;P over the next 60.</p>
-<p><b>The regime step's mechanics (6 Oct 2026).</b> PUT / CALL is the Interactive Brokers collector's own count (puts ÷ calls over the served names, one row per session): the row shows the newest session that measured anything, with its date, how many names were measured and its age; a session where the gateway was logged out measures nothing and is named. (That morning it carried weight 0 and no level; since that night it votes on its own sessions, scaled down while they are few — see above.) A row with no reading, or whose newest reading is 30 or more days old, cannot vote: it sits in the folded "not voting — why" list under the voters with its reason and date, and its weight is kept. The sentence under the heat splits the voters into the camp above zero and the camp below, each with its weighted average — hot weight × hot average plus cold weight × cold average, over all the weight, is the heat. "Against its own past" replays the same formulas over the stored readings: every voter with a stored past, only on days when all of them are there, and separately the four with a full year; today is measured on the same rows it is compared with, the count of days is always given, and under 60 days the line says THIN. The sector count in the heat row and in the brief is one function: the eleven State Street sectors, each on its blended trend and momentum.</p>
+<p><b>The regime step's mechanics (6 Oct 2026).</b> PUT / CALL is Cboe's own printed ratio for all its options, one number per session after the close (from 6 Oct to 30 Dec 2026 it was the Interactive Brokers collector's count, which measured nothing after 14 Oct). It votes by its place among the sessions of the past year. A row with no reading, or whose newest reading is 30 or more days old, cannot vote: it sits in the folded "not voting — why" list under the voters with its reason and date, and its weight is kept. The sentence under the heat splits the voters into the camp above zero and the camp below, each with its weighted average — hot weight × hot average plus cold weight × cold average, over all the weight, is the heat. "Against its own past" replays the same formulas over the stored readings: every voter with a stored past, only on days when all of them are there, and separately the four with a full year; today is measured on the same rows it is compared with, the count of days is always given, and under 60 days the line says THIN. The sector count in the heat row and in the brief is one function: the eleven State Street sectors, each on its blended trend and momentum.</p>
 <p><b>The sources line (6 Oct).</b> Under the title, one line says how many of the page's sources read live, how many are old and how many could not be reached; "details" opens the list. A source is LIVE when it was read just now and is within the age that source is allowed (the Geiger thirty minutes, the quotes fifteen, a profile a week, the sector ranking three hours); OLD when the read worked but the newest row is older than that; UNREACHABLE when the read failed, and the row then says what the page uses instead (an older table, or a voter that abstains). Nothing is faked: an unreachable source never shows a number.</p>
 <p><b>The knockout.</b> Built to the written knockout concept on the Hub and to nothing else. Who may face whom: only two companies in the same business line — the comps method's business lines (imported from the Hub as they are) over each company's revenue by segment and the company profiles, each company placed in the line that carries most of its revenue; one hand rule added here (AMAT, LRCX, KLAC, ASML are semiconductor equipment). How a duel is scored: four readings (price = P/E or P/S for a loss-maker, revenue growth, net margin, leverage), each the name's position between the first and third quartile of the line's field (the family when the line has fewer than five measured names; the card says which), the peers priced strangely out of the field first; the score is the average, a missing reading counting one half; a duel is won on fundamentals when the scores are at least 0.02 apart, otherwise the Geiger decides the timing. Seeds by score inside the line, first plays last, rounds until one is left; a lone name is champion unopposed and says so. The champions stand on a podium by score and never duel; the podium's first names are the picks. The fundamentals for every served company are loaded so each line has its field.</p>
 <p><b>3a and 3b (as built on the morning of 6 Oct; the rails, the pie and the ranking rule it mentions have since been replaced, see above).</b> Step 3 is two screens. 3a SECTORS says what each sector is doing and nothing else: the blended reading per sector (five readings averaged, the weights in INPUTS), drawn in the Hub's own Geiger chip — the same flat bar the Hub's board uses, the centre line at zero, the fill to the right when positive (overbought, stretched) and to the left when negative (oversold, washed out), green and red as on the Hub. The cap-weighted chip on the left and the equal-weighted chip on the right meet at the blend: that is the bow tie. The words are the ladder's own five steps. 3b HOW THE MONEY SPLITS takes those readings and nothing else and shows, column by column, how the invested part is split: coldness = (1 − reading) ÷ 2 (never below 0.05); × the sector's turn (improving ×1.35, pullback inside an uptrend ×0.85, breakdown ×0.6, leading ×1); normalised; each sector held between 2% and 35% and renormalised; × the step's % invested. The last column is the % of equity the pie and the picks use.</p>
