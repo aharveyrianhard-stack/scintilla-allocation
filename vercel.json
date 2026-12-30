@@ -2,23 +2,23 @@
   "rewrites": [
     {
       "source": "/geiger",
-      "destination": "https://scintilla-massive-chart-api.fly.dev/geiger"
+      "destination": "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api/geiger"
     },
     {
       "source": "/quotes",
-      "destination": "https://scintilla-massive-chart-api.fly.dev/quotes"
+      "destination": "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api/quotes"
     },
     {
       "source": "/candles-multi",
-      "destination": "https://scintilla-massive-chart-api.fly.dev/candles-multi"
+      "destination": "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api/candles-multi"
     },
     {
       "source": "/macro",
-      "destination": "https://scintilla-massive-chart-api.fly.dev/macro"
+      "destination": "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api/macro"
     },
     {
       "source": "/v1/scout-geiger",
-      "destination": "https://scintilla-massive-chart-api.fly.dev/v1/scout-geiger"
+      "destination": "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api/v1/scout-geiger"
     },
     {
       "source": "/c5/lines.mjs",

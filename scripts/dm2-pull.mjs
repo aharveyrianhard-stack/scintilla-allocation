@@ -11,7 +11,7 @@ import fs from "node:fs"; import path from "node:path"; import { fileURLToPath }
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CACHE = process.argv[2]; if (!CACHE) { console.error("usage: node scripts/dm2-pull.mjs <cacheDir>"); process.exit(2); }
 fs.mkdirSync(path.join(CACHE, "data"), { recursive: true });
-const API = "https://scintilla-massive-chart-api.fly.dev", SB = "https://wadinxqplrggagkvrdag.supabase.co/rest/v1";
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", SB = "https://wadinxqplrggagkvrdag.supabase.co/rest/v1";
 let _key = null; const pageKey = () => (_key ??= fs.readFileSync(path.join(ROOT, "index.html"), "utf8").match(/const SB_ANON='([^']+)'/)[1]);
 const iso = (t) => new Date(t).toISOString().slice(0, 10); const log = (...a) => console.error(new Date().toISOString().slice(11, 19), ...a);
 async function getJson(url) { let last = null; for (let k = 0; k < 6; k++) { try { const r = await fetch(url, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(120000) }); if (r.ok) return await r.json(); if (r.status === 404) return null; last = "http " + r.status; } catch (e) { last = e.message; } log("retry", k + 1, last, url.slice(0, 90)); await new Promise((ok) => setTimeout(ok, 1500 * (k + 1))); } throw new Error("fetch failed (" + last + ") " + url); }

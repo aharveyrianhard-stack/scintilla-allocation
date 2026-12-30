@@ -6,7 +6,7 @@ import http from "node:http"; import fs from "node:fs"; import path from "node:p
 const require = createRequire("/Users/alanharvey/SCINTILLA 0.5/visual-supervisor/package.json");
 export const { chromium } = require("playwright-core");
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-export const API = "https://scintilla-massive-chart-api.fly.dev";
+export const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api";
 export const SB = "https://wadinxqplrggagkvrdag.supabase.co/rest/v1";
 export const KEY = fs.readFileSync(path.join(ROOT, "index.html"), "utf8").match(/const SB_ANON='([^']+)'/)[1];
 export const rewrites = JSON.parse(fs.readFileSync(path.join(ROOT, "vercel.json"), "utf8")).rewrites;

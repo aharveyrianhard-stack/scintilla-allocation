@@ -121,7 +121,7 @@ test("10 · the proof file says what the code says: the named days, every day, a
   assert.equal(t.script.label, labelOf(s)); });
 
 test("11 · live: the tool's own read of the chart API and the script on the very same prices agree to one point (skipped if the API does not answer)", async (t) => {
-  const API = "https://scintilla-massive-chart-api.fly.dev", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+  const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
   let candles, live; try { candles = await fetchDaily(getApi); live = await fetchLive(getApi); } catch (e) { t.skip("the chart API did not answer: " + e.message); return; }
   const v = view({ base: LV, candles, ...live, A: A0 }), S = withLive(alignBars(candles), live.quotes, live.macro, sessionRanges(live.intraday, live.quotes?.SPY?.price_session_et)).S, G = { dates: S.dates, SPY: S.bars.SPY.c, QQQ: S.bars.QQQ.c, IEF: S.bars.IEF.c, HYG: S.bars.HYG.c };
   const a = scriptOn(K, G, hygWithPayouts(S.dates, G.HYG, LV.hygPayouts).tr).at(-1), b = scriptOn(K, G, adjustLikeTradingView(S.dates, G.HYG, LV.hygPayouts)).at(-1);

@@ -74,7 +74,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   /* ---------- today: the tool's own live read, and the script on the very same prices ---------- */
   let today = null;
   if (!NO_LIVE) { try { const L = await import("../study/ds1/live.mjs");
-    const API = "https://scintilla-massive-chart-api.fly.dev", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+    const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api", getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
     const now = L.nyParts(), candles = await L.fetchDaily(getApi), live = await L.fetchLive(getApi), baseV2 = { ...base, v2: rulesFile }, A = L.baseline(baseV2), v = L.view({ base: baseV2, candles, ...live, A });
     const S = L.withLive(L.alignBars(candles), live.quotes, live.macro, L.sessionRanges(live.intraday, live.quotes?.SPY?.price_session_et)).S, G = { dates: S.dates, SPY: S.bars.SPY.c, QQQ: S.bars.QQQ.c, IEF: S.bars.IEF.c, HYG: S.bars.HYG.c };
     /* the pane has the whole history; so the script is run on the fixture's closes to 6 Oct with the tool's live bars after them */

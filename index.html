@@ -1829,7 +1829,7 @@ function buildConc20(closes, cands){
     top10={share: Math.abs(all)>1e-4? tenMove/all : null, move:tenMove, all, capShare:tenCap, names:ten.map(x=>x.sym), n:rows.length}; }
   return {spy, rsp, spread: rsp-spy, top10, n:rows.length};
 }
-const CHART_API='https://scintilla-massive-chart-api.fly.dev';
+const CHART_API='https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api';
 async function apiGet(path){
   let lastErr=null;
   for(const u of [path, CHART_API+path]){
@@ -2117,6 +2117,8 @@ function tickerG(sym){
   return null;
 }
 function gv(sym){ const r=tickerG(sym); return r?r.g:null; }
+/* 30 Dec 2026: from 3 January the data plan has no crude futures line; oil's vote is then read from USO, the crude-oil fund, and says so */
+const oilName=()=>gv('CLUSD')==null&&Object.keys(COMPOSITE).length?'USO':'CLUSD';
 // FMP-style profile sector names -> GICS sector ETF
 function sectorChip(sym){
   const key=SECTOR_OF[sym] || (groupsOfTicker(sym)[0]||null);
@@ -2238,7 +2240,7 @@ const VOTER_DESC = {
   SMH: 'PROXY: SMH (the Hub\'s Geiger from the chart API, fresh every cycle; composite_staged only if the API is down). Same geiger on semis, the current leadership. Weighted in, a stretched semi complex pushes the score UP (leadership froth) and a broken one drags it DOWN.',
   VIX: 'PROXY: VIX level (vix_term · db when fresh; Yahoo fallback flagged when stale), not a geiger. HOW IT VOTES: below ~21 it votes hot (+) — calm/complacency, pushes the score UP; above ~21 it votes cold (−) — fear, pulls it DOWN; at 12 it maxes at +1, at your cold endpoint (30) it floors at −1, clamped beyond. Today 18.8 → +0.25: mildly complacent. KNOWN LIMIT: level-only is a first, simple rule — term structure (VIX vs VIX3M) and rate-of-change are roadmap upgrades.',
   US10Y: 'PROXY: US 10Y yield (treasury_rates.y10 · db; Yahoo fallback), not a geiger. HOW IT VOTES: below ~4.15% yields are fuel — pushes the score UP; above ~4.15% they are a headwind — pulls it DOWN; +1 at 3.5%, −1 at 4.8%. Today 4.54% → −0.60: rates are a drag. The same first-simple-rule caveat as VIX — a yield-trend geiger is a roadmap upgrade.',
-  OIL: 'PROXY: CLUSD crude (the Hub\'s Geiger from the chart API, fresh every cycle; composite_staged only if the API is down), its own independent voter — never lumped with other commodities. INVERTED geiger: oil trending hot = inflation pressure = pulls the score DOWN; oil breaking down = relief = pushes UP. Base weight 0.5 because it matters now; dial to 0 the day it stops.',
+  OIL: 'PROXY: CLUSD crude (the Hub\'s Geiger from the chart API, fresh every cycle; composite_staged only if the API is down; USO, the crude-oil fund, once the data plan has no crude line), its own independent voter — never lumped with other commodities. INVERTED geiger: oil trending hot = inflation pressure = pulls the score DOWN; oil breaking down = relief = pushes UP. Base weight 0.5 because it matters now; dial to 0 the day it stops.',
   VALUE: 'PROXY: RSP equal-weight S&P (the Hub\'s Geiger from the chart API). The value/breadth style. Straight geiger: a hot equal-weight tape = broad strength pushes the score UP; a cold one = narrow market, pulls DOWN. Base weight 0 — reading only for now; as a STYLE it will re-rank candidates rather than vote, per the roadmap.',
   CRYPTO: 'PROXY: BTCUSD (composite_staged, refreshed today; the chart API carries no BTC symbol). The risk-appetite tell. Straight geiger: BTC running hot = speculative appetite = pushes the score UP; BTC breaking = risk coming off = pulls DOWN. Base weight 0.25 — a tell, not a driver.',
   SECTORS: 'PROXY: the blended sector bow tie — for each of the eleven State Street sectors, five readings on the Geiger scale (the fund\'s own Geiger, the Hub\'s sector compare, the served names\' cap-weight and equal-weight read, the tree\'s close tier, the live sector ranking) averaged with the weights in INPUTS; the vote is the average over the sectors. Straight: when most sectors run hot the score goes UP; when most are washed out it goes DOWN. It replaced the three separate sector voters on 5 Oct (Alan: blend them into one). Weight 0.75.',
@@ -2498,8 +2500,8 @@ function voters(){
   if (TREAS && TREAS.y10 != null) { ten = TREAS.y10; tenSub = ten.toFixed(2)+'% · treasury_rates (db) '+TREAS.date; }
   else if (MACRO['US10Y']) { ten = MACRO['US10Y'].value; tenSub = ten.toFixed(2)+'% · FALLBACK yahoo'; }
   v.push({key:'US10Y', speed:0.85, name:'US 10Y (inv)', sub: tenSub, val: ten!=null ? clamp(((+S.tenCold+3.5)/2 - ten) / ((+S.tenCold-3.5)/2)) : null});
-  const oil = gv('CLUSD');
-  v.push({key:'OIL', speed:0.15, name:'OIL (inv)', sub: oil!=null ? 'CL · '+gsrc('CLUSD') : '—', val: oil!=null ? clamp(-oil) : null});
+  const oilSym = oilName(), oil = gv(oilSym);
+  v.push({key:'OIL', speed:0.15, name:'OIL (inv)', sub: oil!=null ? (oilSym==='CLUSD'?'CL':'USO, the oil fund')+' · '+gsrc(oilSym) : '—', val: oil!=null ? clamp(-oil) : null});
   const rsp = gv('RSP');
   v.push({key:'VALUE', speed:0.85, name:'VALUE (RSP)', sub:'equal-weight · '+gsrc('RSP'), val: rsp});
   const btc = gv('BTCUSD');
@@ -2945,7 +2947,7 @@ function render(){
    The percentile is the share of past evenings that read lower than today (ties count half). */
 const PAST_REPLAY=['SPY','QQQ','IWM','SMH','VIX','US10Y','OIL','CRYPTO','BREADTH_EW','BREADTH_SC','VIX_TERM','CURVE','CREDIT','DURATION','HAVEN','DEF'];
 const PAST_YEAR=['VIX','US10Y','VIX_TERM','CURVE'];
-const PAST_SYMS=['SPY','QQQ','IWM','SMH','RSP','CLUSD','BTCUSD','HYG','TLT','GCUSD','XLP','XLU'];
+const PAST_SYMS=['SPY','QQQ','IWM','SMH','RSP','CLUSD','USO','BTCUSD','HYG','TLT','GCUSD','XLP','XLU'];
 let HEATPAST=null;   // {days:{date:{g:{},vix,vix3m,y10,y2}}, carried, from, error}
 /* one day's readings → each replayable voter's value, with the formulas voters() uses */
 function pastVoterVals(d){
@@ -2953,7 +2955,7 @@ function pastVoterVals(d){
   o.SPY=g('SPY'); o.QQQ=g('QQQ'); o.IWM=g('IWM'); o.SMH=g('SMH');
   o.VIX = d.vix!=null ? clamp(((S.vixCold+12)/2 - d.vix) / ((S.vixCold-12)/2)) : null;
   o.US10Y = d.y10!=null ? clamp(((+S.tenCold+3.5)/2 - d.y10) / ((+S.tenCold-3.5)/2)) : null;
-  o.OIL = g('CLUSD')!=null ? clamp(-g('CLUSD')) : null;
+  o.OIL = g('CLUSD')!=null ? clamp(-g('CLUSD')) : g('USO')!=null ? clamp(-g('USO')) : null;
   o.CRYPTO = g('BTCUSD');
   o.BREADTH_EW = (g('RSP')!=null&&g('SPY')!=null) ? clamp(g('RSP')-g('SPY')) : null;
   o.BREADTH_SC = (g('IWM')!=null&&g('SPY')!=null) ? clamp(g('IWM')-g('SPY')) : null;
@@ -3844,7 +3846,7 @@ function renderTrace(h, inv, lc, lcEq, scEq, perLC, perSC, cInv, cLC, cSC, dTot,
     const r=COMPOSITE[sym]; return `${sym}  composite_staged (tf=D): trend ${f2(r.trend)}×0.5 + momentum ${f2(r.momentum)}×0.5 = ${f2(r.composite)}   [${freshTxt(r.updated_ts)}${t.state==='STALE'?' — STALE':''}]`; };
   const vv = voters(); const V = k => { const x=vv.find(v=>v.key===k); return x?x.val:null; };
   L.push('STEP A · GEIGER VOTERS — the chart API /geiger (the Hub\'s own Geiger; the equalizer applied upstream)');
-  for (const s of ['SPY','QQQ','IWM','SMH','RSP','XLP','XLU','CLUSD','BTCUSD']) L.push('  ' + gTrace(s));
+  for (const s of ['SPY','QQQ','IWM','SMH','RSP','XLP','XLU',oilName(),'BTCUSD']) L.push('  ' + gTrace(s));
   const vix = (VIXDB && VIXDB.fresh) ? VIXDB.vix : null, ten = (TREAS && TREAS.y10!=null) ? +TREAS.y10 : null;
   L.push('STEP B · LEVEL VOTERS (hostile things flip so hot always means hot)');
   L.push(`  VIX ${vix==null?'not voting (vix_term stale '+(VIXDB?VIXDB.date:'')+')':vix.toFixed(1)+': +1 @ 12, −1 @ '+S.vixCold+' → '+f2(V('VIX'))}`);

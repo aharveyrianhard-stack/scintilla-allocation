@@ -7,7 +7,7 @@ import fs from "node:fs"; import path from "node:path"; import { fileURLToPath }
 import { readLive, alignCloses, inputsAt, fetchCandles, fetchQuotes, etParts, shouldRefresh, nextRead } from "../study/dm2/live.mjs";
 import { deploy2 } from "../study/dm2/engine.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."); const base = JSON.parse(fs.readFileSync(path.join(ROOT, "study/dm2/data/dm2-live.json"), "utf8"));
-const API = "https://scintilla-massive-chart-api.fly.dev"; const getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
+const API = "https://wadinxqplrggagkvrdag.supabase.co/functions/v1/chart-api"; const getApi = async (p) => { const r = await fetch(API + p, { headers: { Origin: "https://scintillahub.ai" }, signal: AbortSignal.timeout(60000) }); if (!r.ok) throw new Error(p.split("?")[0] + " " + r.status); return r.json(); };
 const candles = await fetchCandles(getApi), S = alignCloses(candles), k = S.dates.indexOf(base.check.date);
 const out = { asOf: base.check.date, bars: S.dates.length, firstBar: S.dates[0], lastBar: S.dates.at(-1), check: null, live: null };
 if (k >= 0) { const inp = inputsAt(S, k, base), d = deploy2(inp, base.model, base.check.prior); const rows = {}; for (const key of Object.keys(base.check.inputs)) rows[key] = { fullHistory: base.check.inputs[key], from420Bars: inp[key] == null ? null : +inp[key].toFixed(3), gap: inp[key] == null || base.check.inputs[key] == null ? null : +(inp[key] - base.check.inputs[key]).toFixed(3) };
